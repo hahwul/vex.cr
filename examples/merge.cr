@@ -1,8 +1,6 @@
 require "../src/vex"
 
-# =============================================================================
 # Merging VEX documents + canonical @id generation
-# =============================================================================
 # Two common operational needs the library covers:
 #
 #   merge — combine VEX feeds from multiple sources. The resulting document

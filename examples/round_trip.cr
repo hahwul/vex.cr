@@ -1,8 +1,6 @@
 require "../src/vex"
 
-# =============================================================================
 # JSON round-trip via the filesystem
-# =============================================================================
 # Build a document, write it to disk, read it back, and confirm the parsed
 # value matches the original. Demonstrates Document#write / .from_file.
 
