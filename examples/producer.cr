@@ -1,8 +1,6 @@
 require "../src/vex"
 
-# =============================================================================
 # Producing a VEX document
-# =============================================================================
 # Build a document with a mix of statuses to show the conditional fields each
 # status takes:
 #   not_affected        — requires justification or impact_statement

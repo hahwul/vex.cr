@@ -68,8 +68,6 @@ module Vex
         return true if i == identifier
         return true if purl_query && i.starts_with?("pkg:") && Vex.purl_matches?(i, identifier)
       end
-      # ponytail: reparses both purls per comparison; parse the query once
-      # per lookup if large documents make this hot.
       @identifiers.try &.each do |type, v|
         return true if v == identifier
         return true if purl_query && type == "purl" && Vex.purl_matches?(v, identifier)

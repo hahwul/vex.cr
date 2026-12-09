@@ -1,8 +1,6 @@
 require "../src/vex"
 
-# =============================================================================
 # Consuming a VEX document
-# =============================================================================
 # Parse a JSON document, iterate over its statements, and ask whether a
 # specific (product, vulnerability) pair is impacted using the most recent
 # statement.

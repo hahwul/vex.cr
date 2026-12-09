@@ -1,8 +1,6 @@
 require "../src/vex"
 
-# =============================================================================
 # Validating and inspecting a VEX document
-# =============================================================================
 # Three layers of feedback are surfaced on a document:
 #
 #   validate  — spec MUST violations (status conditional fields, missing
