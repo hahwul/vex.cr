@@ -9,10 +9,10 @@ module Vex
   # common producer mistake of dropping a bare CVE name, package
   # version, or hash into a field that the spec says is an IRI.
   def self.iri_like?(value : String) : Bool
-    return false if value.empty?
+    return false if value.empty? || !value.valid_encoding?
     scheme = URI.parse(value).scheme
     !scheme.nil? && !scheme.empty?
-  rescue URI::Error
+  rescue URI::Error | OverflowError
     # Crystal's URI.parse is lenient and returns a nil-scheme URI rather
     # than raising on most malformed inputs, but we keep the rescue as a
     # defensive belt-and-suspenders measure for stdlib changes.

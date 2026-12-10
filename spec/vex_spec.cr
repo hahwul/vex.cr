@@ -2188,3 +2188,11 @@ describe "OpenVEX timestamp encoding" do
     end
   end
 end
+
+describe "OpenVEX diagnostics on malformed identifiers" do
+  it "reports warnings for malformed context encoding and oversized IRI ports" do
+    document = Vex::Document.new(id: "https://example.invalid:9999999999/doc",
+      context: String.new(Bytes[0xff]))
+    document.warnings.size.should eq(2)
+  end
+end
