@@ -2180,3 +2180,11 @@ describe "Document.merge timeless statements" do
     undated.validate.should contain("statements[0]: timestamp is required (own or inherited from document)")
   end
 end
+
+describe "OpenVEX timestamp encoding" do
+  it "reports invalid UTF-8 as a VEX parse error" do
+    expect_raises(Vex::ParseError, /invalid UTF-8/) do
+      Vex::TimeConverter.parse(String.new(Bytes[0xff]))
+    end
+  end
+end

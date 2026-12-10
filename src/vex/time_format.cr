@@ -48,6 +48,10 @@ module Vex
     end
 
     def parse(string : String) : Time
+      unless string.valid_encoding?
+        raise ParseError.new("Could not parse VEX timestamp: invalid UTF-8")
+      end
+
       value = canonicalize(string)
 
       # A shape-valid string can still carry out-of-range components
