@@ -206,9 +206,8 @@ module Vex
     # name; when an alias makes statements filed under different names match,
     # go-vex breaks the tie by name order instead.
     def effective_statement(product : String, vulnerability : String, subcomponents : Array(String) = [] of String) : Statement?
-      matching = find_statements(product, vulnerability, subcomponents)
-      return if matching.empty?
-      matching.reverse.max_by { |s| ranking_timestamp(s) }
+      find_statements(product, vulnerability, subcomponents)
+        .reverse_each.max_by? { |s| ranking_timestamp(s) }
     end
 
     # Pre-order traversal of a component's subcomponent tree. Used by
