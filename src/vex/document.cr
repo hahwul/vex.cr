@@ -134,7 +134,7 @@ module Vex
     # stricter posture can fail on `warnings.any?` as their own policy.
     def warnings : Array(String)
       out = [] of String
-      unless context.empty? || CONTEXT_PATTERN.matches?(context)
+      unless context.empty? || (context.valid_encoding? && CONTEXT_PATTERN.matches?(context))
         out << "@context #{context.inspect} is not an openvex.dev namespace URL"
       end
       unless id.empty? || Vex.iri_like?(id)
