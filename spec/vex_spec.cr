@@ -175,6 +175,22 @@ describe Vex::TimeConverter do
     rendered.should end_with("-06:00")
   end
 
+  it "normalizes offsets beyond the RFC 3339 range to UTC without losing the instant" do
+    {-24, 24}.each do |hours|
+      zone = Time::Location.fixed(hours * 3600)
+      time = Time.local(2025, 1, 1, 12, 0, 0, nanosecond: 123, location: zone)
+      rendered = Vex::TimeConverter.format(time)
+      rendered.should end_with("Z")
+      Vex::TimeConverter.parse(rendered).should eq(time)
+    end
+  end
+
+  it "rejects midnight written as hour 24, even without a zone" do
+    {"2025-01-01T24:00:00Z", "2025-01-01 24:00:00"}.each do |stamp|
+      expect_raises(Vex::ParseError) { Vex::TimeConverter.parse(stamp) }
+    end
+  end
+
   it "emits an offset with a seconds part in UTC rather than truncating it" do
     # RFC 3339 offsets stop at minutes; `%:z` dropped the seconds, so the
     # string named a different instant (Seoul's 1900 LMT is +08:27:52).

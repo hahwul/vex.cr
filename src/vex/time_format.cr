@@ -13,8 +13,8 @@ module Vex
     # RFC 3339 §5.6 bounds the offset to `time-hour` (00-23) and
     # `time-minute` (00-59); `Time::Format` would otherwise accept `+24:00`
     # and round-trip it as an invalid `date-time`.
-    STRICT_SHAPE  = /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/
-    LENIENT_SHAPE = /\A\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?\z/
+    STRICT_SHAPE  = /\A\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/
+    LENIENT_SHAPE = /\A\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?\z/
 
     # RFC 3339 variants the spec mandates. These run first.
     STRICT_PARSERS = [
@@ -95,7 +95,12 @@ module Vex
     # +08:27:52, or `Time::Location.fixed(30)`) is emitted in UTC instead:
     # `%:z` would drop the seconds and serialize a different instant.
     def format(time : Time) : String
-      time.utc? || time.offset % 60 != 0 ? EMITTER_UTC.format(time.to_utc) : EMITTER.format(time)
+      # A fixed Crystal location may also exceed RFC 3339's 23:59 limit.
+      if time.utc? || time.offset % 60 != 0 || time.offset.abs >= 24 * 3600
+        EMITTER_UTC.format(time.to_utc)
+      else
+        EMITTER.format(time)
+      end
     end
   end
 end
