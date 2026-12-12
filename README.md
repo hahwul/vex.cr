@@ -73,10 +73,13 @@ Product and vulnerability lookups match on `@id`, on any value in
 product purl also matches a more specific query purl (a versionless
 `pkg:npm/foo` matches `pkg:npm/foo@1.0.0`), as in go-vex.
 
-Input that can't be decoded — malformed JSON, an unknown `status` or
-`justification` label, a timestamp that isn't RFC 3339 — raises
-`Vex::ParseError` (a `Vex::Error`), with the underlying stdlib exception
-kept as `cause`.
+Invalid JSON, unknown status or justification labels, and malformed
+timestamps raise `Vex::ParseError`. Timestamps without a zone are treated
+as UTC for compatibility. A leap second must have an explicit zone and
+fall in the last minute of a UTC month. The parser checks the position
+without consulting a historical leap-second table. Crystal's `Time` cannot
+represent second 60, so it becomes second 59 with the same fractional
+part and offset. Serialization emits this normalized time.
 
 ### Validation
 
@@ -174,6 +177,12 @@ preserved so the audit trail isn't lost.
 ```sh
 crystal spec
 ```
+
+### Schema checks
+
+CI validates the OpenVEX producer example with all four statement statuses
+against a pinned upstream schema. To run the same check locally, install
+`check-jsonschema==0.39.0` with pipx and run `bash scripts/check-schema.sh`.
 
 ## Contributing
 

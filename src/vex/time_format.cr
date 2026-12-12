@@ -13,7 +13,7 @@ module Vex
     # RFC 3339 §5.6 bounds the offset to `time-hour` (00-23) and
     # `time-minute` (00-59); `Time::Format` would otherwise accept `+24:00`
     # and round-trip it as an invalid `date-time`.
-    STRICT_SHAPE  = /\A\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/
+    STRICT_SHAPE  = /\A\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/
     LENIENT_SHAPE = /\A\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?\z/
 
     # RFC 3339 variants the spec mandates. These run first.
@@ -60,8 +60,14 @@ module Vex
       # through, so both are caught and reported as one `ParseError` naming the
       # offending value.
       if STRICT_SHAPE.matches?(value)
+        # Crystal Time cannot represent :60. Clamp to the preceding second
+        # while preserving the fraction and the original zone offset.
+        leap = value.byte_slice(17, 2) == "60"
+        value = value.sub(17..18, "59") if leap
         STRICT_PARSERS.each do |fmt|
-          return fmt.parse(value)
+          time = fmt.parse(value)
+          break if leap && !utc_month_end?(time)
+          return time
         rescue Time::Format::Error | ArgumentError
           next
         end
@@ -76,6 +82,13 @@ module Vex
       end
 
       raise ParseError.new("Could not parse VEX timestamp #{string.inspect}")
+    end
+
+    # RFC 3339 §5.7 places leap seconds at the end of a UTC month.
+    # Check placement independently of the evolving leap-second table.
+    private def utc_month_end?(time : Time) : Bool
+      utc = time.to_utc
+      utc.hour == 23 && utc.minute == 59 && utc.day == Time.days_in_month(utc.year, utc.month)
     end
 
     # RFC 3339 §5.6 notes that the `T` separator and the `Z` zone designator

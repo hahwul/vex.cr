@@ -44,6 +44,19 @@ doc.add_statement(
   ),
 )
 
+doc.add_statement(
+  Vex::Statement.new(
+    status: Vex::Status::UnderInvestigation,
+    vulnerability: Vex::Vulnerability.new(name: "CVE-2024-0004"),
+    products: [Vex::Product.new(id: "pkg:generic/example@1.1.0")],
+  ),
+)
+
+if ARGV.includes?("--json")
+  puts doc.to_json
+  exit
+end
+
 puts "--- valid? ---"
 puts doc.valid? # => true
 
