@@ -1137,6 +1137,8 @@ describe "nested subcomponent validation and lookup" do
     doc.find_statements("pkg:parent", "CVE-SUB").size.should eq(1)
     doc.find_statements("pkg:parent", "CVE-SUB", ["pkg:other", "pkg:child@0.1.0"]).size.should eq(1)
     doc.find_statements("pkg:parent", "CVE-SUB", ["pkg:other"]).should be_empty
+    doc.effective_statement("pkg:parent", "CVE-SUB", ["pkg:other"]).should be_nil
+    doc.effective_statement("pkg:parent", "CVE-SUB", ["pkg:other", "pkg:child@0.1.0"]).should eq(doc.statements.first)
     doc.effective_statement("pkg:parent", "CVE-SUB", ["pkg:child@0.1.0"]).try(&.status).should eq(Vex::Status::NotAffected)
   end
 

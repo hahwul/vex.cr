@@ -190,10 +190,14 @@ module Vex
     # *subcomponents* given, a product that lists subcomponents must also
     # list one of them; a product without subcomponents matches regardless.
     def find_statements(product : String, vulnerability : String, subcomponents : Array(String) = [] of String) : Array(Statement)
-      subs = subcomponents.empty? ? [""] : subcomponents
-      statements.select do |s|
-        next false unless s.vulnerability.try &.matches?(vulnerability)
-        s.products.try(&.any? { |p| subs.any? { |sc| p.matches?(product, sc) } }) || false
+      statements.select { |s| matches_statement?(s, product, vulnerability, subcomponents) }
+    end
+
+    private def matches_statement?(s : Statement, product : String, vulnerability : String, subcomponents : Array(String)) : Bool
+      return false unless s.vulnerability.try &.matches?(vulnerability)
+      products = s.products || return false
+      products.any? do |p|
+        subcomponents.empty? ? p.matches?(product, "") : subcomponents.any? { |sc| p.matches?(product, sc) }
       end
     end
 
@@ -206,8 +210,11 @@ module Vex
     # name; when an alias makes statements filed under different names match,
     # go-vex breaks the tie by name order instead.
     def effective_statement(product : String, vulnerability : String, subcomponents : Array(String) = [] of String) : Statement?
-      find_statements(product, vulnerability, subcomponents)
-        .reverse_each.max_by? { |s| ranking_timestamp(s) }
+      # Filter lazily in reverse order so ties keep the last source entry
+      # without allocating the entire matching history.
+      statements.reverse_each
+        .select { |s| matches_statement?(s, product, vulnerability, subcomponents) }
+        .max_by? { |s| ranking_timestamp(s) }
     end
 
     # Pre-order traversal of a component's subcomponent tree. Used by
