@@ -267,13 +267,13 @@ module Vex
           # Raw value, zero time included: go-vex writes `Timestamp.Unix()`
           # here without the `IsZero` check its sort applies.
           io << ':' << (st.timestamp.try(&.to_unix) || doc_unix)
-          prods = st.products.try &.map do |product|
-            String.build do |pio|
-              Document.write_component_cstring(pio, product)
-              product.subcomponents.try &.each { |sub| Document.write_component_cstring(pio, sub) }
+          if products = st.products
+            if products.size == 1
+              write_product(io, products.first)
+            elsif products.size > 1
+              products.map { |product| String.build { |pio| write_product(pio, product) } }.sort!.join(io, ':')
             end
           end
-          prods.try &.sort!.join(io, ':')
           digest.update(io.to_slice)
         end
       end
@@ -298,6 +298,12 @@ module Vex
 
     protected def self.undated?(ts : Time?) : Bool
       ts.nil? || ts == GO_ZERO_TIME
+    end
+
+    # Only multiple products require temporary strings for sorting.
+    private def write_product(io : IO, product : Product) : Nil
+      Document.write_component_cstring(io, product)
+      product.subcomponents.try &.each { |sub| Document.write_component_cstring(io, sub) }
     end
 
     # go-vex `writeComponentCString`.
