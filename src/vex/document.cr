@@ -252,9 +252,14 @@ module Vex
       sorted = @statements.each_with_index.to_a.sort_by! do |(st, i)|
         {st.vulnerability.try(&.name) || "", ranking_timestamp(st), i}
       end
-      cs = String.build do |io|
+      # Preserve the exact canonical byte stream while bounding the text
+      # buffer by the largest statement instead of the entire document.
+      Digest::SHA256.hexdigest do |digest|
+        io = IO::Memory.new
         io << doc_unix << ':' << @version << ':' << @author
+        digest.update(io.to_slice)
         sorted.each do |(st, _)|
+          io.clear
           vuln = st.vulnerability
           io << ':' << vuln.try(&.id) << ':' << vuln.try(&.name) << ':'
           vuln.try(&.aliases).try &.sort.join(io, ':')
@@ -269,9 +274,9 @@ module Vex
             end
           end
           prods.try &.sort!.join(io, ':')
+          digest.update(io.to_slice)
         end
       end
-      Digest::SHA256.hexdigest(cs)
     end
 
     # Recomputes and sets `@id` from `canonical_hash`, in go-vex's
