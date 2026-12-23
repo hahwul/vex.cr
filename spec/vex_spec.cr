@@ -1604,6 +1604,14 @@ describe "Document#canonical_hash (go-vex parity)" do
     doc
   end
 
+  it "keeps canonical bytes across a large header and shorter statements" do
+    author = "author" * 4000
+    doc = Vex::Document.new(id: "", author: author, version: 3, timestamp: Time.unix(42))
+    2.times { doc.add_statement(Vex::Statement.new(status: Vex::Status::UnderInvestigation)) }
+    expected = "42:3:#{author}" + "::::under_investigation::42" * 2
+    doc.canonical_hash.should eq(Digest::SHA256.hexdigest(expected))
+  end
+
   # go-vex genTestDoc
   test_doc = -> do
     Vex::Document.new(
