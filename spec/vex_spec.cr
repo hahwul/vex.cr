@@ -1612,6 +1612,14 @@ describe "Document#canonical_hash (go-vex parity)" do
     doc.canonical_hash.should eq(Digest::SHA256.hexdigest(expected))
   end
 
+  it "writes one product and its direct children with the same delimiters" do
+    doc = Vex::Document.new(id: "", author: "A", version: 1, timestamp: Time.unix(42))
+    product = Vex::Product.new(id: "p", subcomponents: [Vex::Subcomponent.new(id: "child")])
+    doc.add_statement(Vex::Statement.new(status: Vex::Status::UnderInvestigation, products: [product]))
+    expected = "42:1:A::::under_investigation::42:p:child"
+    doc.canonical_hash.should eq(Digest::SHA256.hexdigest(expected))
+  end
+
   # go-vex genTestDoc
   test_doc = -> do
     Vex::Document.new(
