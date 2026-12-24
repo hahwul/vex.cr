@@ -447,7 +447,9 @@ module Vex
       Document.from_json(raw.lchop("\u{FEFF}"), strict: strict)
     end
 
-    def write(path : String) : Nil
+    # Set strict to validate before serializing or opening the destination.
+    def write(path : String, *, strict : Bool = false) : Nil
+      validate! if strict
       File.write(path, to_json_pretty)
     end
 

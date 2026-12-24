@@ -2289,3 +2289,20 @@ describe "Strict OpenVEX input" do
     end
   end
 end
+
+describe "Strict OpenVEX output" do
+  it "leaves the destination intact when validation fails" do
+    file = File.tempfile("openvex") { |io| io << "original" }
+    begin
+      doc = Vex::Document.from_json(SPEC_EXAMPLE)
+      doc.version = 0
+      expect_raises(Vex::ValidationError) { doc.write(file.path, strict: true) }
+      File.read(file.path).should eq("original")
+      doc.version = 1
+      doc.write(file.path, strict: true)
+      Vex::Document.from_file(file.path, strict: true).id.should eq(doc.id)
+    ensure
+      file.delete
+    end
+  end
+end
