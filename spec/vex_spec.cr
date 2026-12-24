@@ -2230,3 +2230,15 @@ describe "OpenVEX diagnostics on malformed identifiers" do
     document.warnings.size.should eq(2)
   end
 end
+
+describe "Vex.duplicates?" do
+  it "compares values without modifying the source array" do
+    Vex.duplicates?([] of String).should be_false
+    Vex.duplicates?(["a"]).should be_false
+    Vex.duplicates?(["a", "b"]).should be_false
+    Vex.duplicates?(["a", "a"]).should be_true
+    items = ["a", "b", "c", "a"]
+    Vex.duplicates?(items).should be_true
+    items.should eq(["a", "b", "c", "a"])
+  end
+end

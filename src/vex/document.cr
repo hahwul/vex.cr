@@ -309,8 +309,17 @@ module Vex
     # go-vex `writeComponentCString`.
     protected def self.write_component_cstring(io : IO, component : Component) : Nil
       io << ':' << component.id
-      component.hashes.try &.to_a.sort_by!(&.first).each { |(k, v)| io << ':' << k << '@' << v }
-      component.identifiers.try &.to_a.sort_by!(&.first).each { |(k, v)| io << ':' << k << '@' << v }
+      write_attributes(io, component.hashes)
+      write_attributes(io, component.identifiers)
+    end
+
+    private def self.write_attributes(io : IO, attributes : Hash(String, String)?) : Nil
+      return unless attributes
+      if attributes.size <= 1
+        attributes.each { |k, v| io << ':' << k << '@' << v }
+      else
+        attributes.to_a.sort! { |a, b| a.first <=> b.first }.each { |k, v| io << ':' << k << '@' << v }
+      end
     end
 
     # Combines multiple documents into one, preserving each statement's

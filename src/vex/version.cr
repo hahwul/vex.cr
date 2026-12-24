@@ -22,8 +22,11 @@ module Vex
   # :nodoc:
   # True when the array holds two value-equal elements (schema `uniqueItems`).
   def self.duplicates?(items : Array?) : Bool
-    return false unless items
-    items.uniq.size != items.size
+    return false unless items && items.size > 1
+    return items.first == items.last if items.size == 2
+
+    seen = Set(typeof(items.first)).new
+    items.any? { |item| !seen.add?(item) }
   end
 
   SPEC_VERSION = "0.2.0"
