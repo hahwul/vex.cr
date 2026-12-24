@@ -2258,6 +2258,7 @@ describe "OpenVEX input limits" do
   end
 
   it "includes the optional file BOM in the byte limit" do
+    expect_raises(ArgumentError) { Vex::Document.from_file("unused", max_bytes: -1) }
     raw = "\u{FEFF}" + SPEC_EXAMPLE
     file = File.tempfile("openvex") { |io| io << raw }
     begin

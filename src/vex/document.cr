@@ -431,7 +431,8 @@ module Vex
     # strict about leading whitespace/markers.
     # A supplied max_bytes includes any BOM bytes.
     def self.from_file(path : String, *, max_bytes : Int32? = nil) : Document
-      raw = File.open(path) { |io| Vex.utf8!(io, max_bytes) }
+      raise ArgumentError.new("max_bytes must be non-negative") if max_bytes && max_bytes < 0
+      raw = File.open(path) { |io| Vex.read_input(io, max_bytes) }
       Document.from_json(raw.lchop("\u{FEFF}"))
     end
 
