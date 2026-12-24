@@ -3,13 +3,13 @@ module Vex
   class Error < Exception
   end
 
-  # A decoded document failed required OpenVEX checks. Inspect errors
+  # A decoded document or statement failed required OpenVEX checks. Inspect errors
   # explicitly for details, which may include fields from the input.
   class ValidationError < Error
     getter errors : Array(String)
 
-    def initialize(@errors : Array(String))
-      super("OpenVEX document failed validation (#{@errors.size} errors)")
+    def initialize(@errors : Array(String), subject : String = "document")
+      super("OpenVEX #{subject} failed validation (#{@errors.size} errors)")
     end
   end
 

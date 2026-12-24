@@ -2329,3 +2329,17 @@ describe "Atomic OpenVEX output" do
     end
   end
 end
+
+describe "Strict standalone statements" do
+  it "checks conditional fields while allowing inherited document data" do
+    raw = %({"vulnerability":{"name":"CVE-2024-1234"},"status":"affected"})
+    stmt = Vex::Statement.from_json(raw)
+    error = expect_raises(Vex::ValidationError, /statement/) do
+      Vex::Statement.from_json(raw, strict: true)
+    end
+    error.errors.should eq(stmt.validate)
+    fixed = raw.sub("affected", "fixed")
+    Vex::Statement.from_json(fixed, strict: true).valid?.should be_true
+    expect_raises(Vex::ParseError) { Vex::Statement.from_json(raw, strict: true, max_bytes: 1) }
+  end
+end
