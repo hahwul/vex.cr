@@ -2306,3 +2306,26 @@ describe "Strict OpenVEX output" do
     end
   end
 end
+
+describe "Atomic OpenVEX output" do
+  it "validates before staging and replaces the old file with a complete document" do
+    dir = File.tempname("openvex-output")
+    Dir.mkdir(dir)
+    path = File.join(dir, "report.json")
+    begin
+      File.write(path, "old")
+      doc = Vex::Document.from_json(SPEC_EXAMPLE)
+      doc.version = 0
+      expect_raises(Vex::ValidationError) { doc.write(path, strict: true, atomic: true) }
+      File.read(path).should eq("old")
+      doc.version = 1
+      expect_raises(Vex::Error, /regular file/) { doc.write(dir, atomic: true) }
+      doc.write(path, strict: true, atomic: true)
+      File.read(path).should eq(doc.to_json_pretty)
+      Dir.children(dir).should eq(["report.json"])
+    ensure
+      File.delete?(path)
+      Dir.delete(dir)
+    end
+  end
+end
