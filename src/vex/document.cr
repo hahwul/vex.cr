@@ -121,6 +121,14 @@ module Vex
       errors
     end
 
+    # Raise ValidationError on required-field or consistency errors.
+    # Non-fatal advisories remain available separately through warnings.
+    def validate! : self
+      errors = validate
+      raise ValidationError.new(errors) unless errors.empty?
+      self
+    end
+
     def valid? : Bool
       validate.empty?
     end
@@ -420,8 +428,10 @@ module Vex
     # raised for unknown status/justification labels and bad timestamps.
     # Pass max_bytes to bound raw input. A limited IO is left open and
     # consumed at most one byte beyond the limit.
-    def self.from_json(string_or_io, *, max_bytes : Int32? = nil) : self
-      super(Vex.utf8!(string_or_io, max_bytes))
+    # Set strict to run validate! on the decoded document.
+    def self.from_json(string_or_io, *, max_bytes : Int32? = nil, strict : Bool = false) : self
+      document = super(Vex.utf8!(string_or_io, max_bytes))
+      strict ? document.validate! : document
     rescue ex : JSON::ParseException
       raise ParseError.new(ex.message, cause: ex)
     end
@@ -430,10 +440,11 @@ module Vex
     # — Windows-emitted JSON often carries one, and Crystal's JSON parser is
     # strict about leading whitespace/markers.
     # A supplied max_bytes includes any BOM bytes.
-    def self.from_file(path : String, *, max_bytes : Int32? = nil) : Document
+    # Set strict to require a valid document after parsing.
+    def self.from_file(path : String, *, max_bytes : Int32? = nil, strict : Bool = false) : Document
       raise ArgumentError.new("max_bytes must be non-negative") if max_bytes && max_bytes < 0
       raw = File.open(path) { |io| Vex.read_input(io, max_bytes) }
-      Document.from_json(raw.lchop("\u{FEFF}"))
+      Document.from_json(raw.lchop("\u{FEFF}"), strict: strict)
     end
 
     def write(path : String) : Nil

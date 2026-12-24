@@ -3,6 +3,16 @@ module Vex
   class Error < Exception
   end
 
+  # A decoded document failed required OpenVEX checks. Inspect errors
+  # explicitly for details, which may include fields from the input.
+  class ValidationError < Error
+    getter errors : Array(String)
+
+    def initialize(@errors : Array(String))
+      super("OpenVEX document failed validation (#{@errors.size} errors)")
+    end
+  end
+
   # Raised when input cannot be decoded into a VEX type: an unknown `status`
   # or `justification` label, a timestamp that isn't RFC 3339, or JSON that
   # doesn't match the document shape. The underlying stdlib exception is kept

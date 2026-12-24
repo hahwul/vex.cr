@@ -2271,3 +2271,21 @@ describe "OpenVEX input limits" do
     end
   end
 end
+
+describe "Strict OpenVEX input" do
+  it "distinguishes semantic errors from parse failures without changing default reads" do
+    valid = Vex::Document.from_json(SPEC_EXAMPLE, strict: true)
+    valid.statements.clear
+    invalid = valid.to_json
+    Vex::Document.from_json(invalid).valid?.should be_false
+    ex = expect_raises(Vex::ValidationError) { Vex::Document.from_json(invalid, strict: true) }
+    ex.errors.should eq(valid.validate)
+    expect_raises(Vex::ParseError) { Vex::Document.from_json(invalid, strict: true, max_bytes: 1) }
+    file = File.tempfile("openvex") { |io| io << invalid }
+    begin
+      expect_raises(Vex::ValidationError) { Vex::Document.from_file(file.path, strict: true) }
+    ensure
+      file.delete
+    end
+  end
+end
