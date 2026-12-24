@@ -2320,6 +2320,12 @@ describe "Atomic OpenVEX output" do
       File.read(path).should eq("old")
       doc.version = 1
       expect_raises(Vex::Error, /regular file/) { doc.write(dir, atomic: true) }
+      {% if flag?(:linux) %}
+        # The final rename fails after the temporary file has been closed.
+        expect_raises(File::Error) { doc.write(File.join(dir, "x" * 300), atomic: true) }
+        Dir.children(dir).should eq(["report.json"])
+        File.read(path).should eq("old")
+      {% end %}
       doc.write(path, strict: true, atomic: true)
       File.read(path).should eq(doc.to_json_pretty)
       Dir.children(dir).should eq(["report.json"])
