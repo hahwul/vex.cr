@@ -78,8 +78,10 @@ module Vex
     # carried by an encapsulating document (in-toto, CSAF, CycloneDX). Like
     # `Document.from_json`, JSON errors surface as `Vex::ParseError` so a
     # malformed payload and an unknown `status` label raise the same type.
-    def self.from_json(string_or_io) : self
-      super(Vex.utf8!(string_or_io))
+    # Pass max_bytes to bound raw input. A limited IO is left open and
+    # consumed at most one byte beyond the limit.
+    def self.from_json(string_or_io, *, max_bytes : Int32? = nil) : self
+      super(Vex.utf8!(string_or_io, max_bytes))
     rescue ex : JSON::ParseException
       raise ParseError.new(ex.message, cause: ex)
     end

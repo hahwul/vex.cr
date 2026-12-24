@@ -14,9 +14,28 @@ module Vex
   # Spec "OpenVEX documents are serialized in json-ld structs. File encoding
   # MUST be UTF8." Crystal's JSON parser passes invalid bytes through into
   # strings, which then serialize back out as non-UTF-8 output.
-  def self.utf8!(input : String | IO) : String
-    str = input.is_a?(IO) ? input.gets_to_end : input
+  def self.utf8!(input : String | IO, max_bytes : Int32? = nil) : String
+    str = if input.is_a?(IO)
+            read_input(input, max_bytes)
+          else
+            if max_bytes
+              raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+              raise ParseError.new("OpenVEX input exceeds #{max_bytes} bytes") if input.bytesize > max_bytes
+            end
+            input
+          end
     raise ParseError.new("input is not valid UTF-8") unless str.valid_encoding?
     str
+  end
+
+  # :nodoc:
+  def self.read_input(io : IO, max_bytes : Int32?) : String
+    return io.gets_to_end unless max_bytes
+    raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+    raw = IO::Sized.new(io, max_bytes).gets_to_end
+    if raw.bytesize == max_bytes && io.read_byte
+      raise ParseError.new("OpenVEX input exceeds #{max_bytes} bytes")
+    end
+    raw
   end
 end

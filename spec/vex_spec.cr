@@ -2242,3 +2242,32 @@ describe "Vex.duplicates?" do
     items.should eq(["a", "b", "c", "a"])
   end
 end
+
+describe "OpenVEX input limits" do
+  it "checks documents and standalone statements before decoding" do
+    Vex::Document.from_json(SPEC_EXAMPLE, max_bytes: SPEC_EXAMPLE.bytesize).statements.size.should eq(1)
+    expect_raises(Vex::ParseError, /exceeds/) do
+      Vex::Document.from_json(SPEC_EXAMPLE, max_bytes: SPEC_EXAMPLE.bytesize - 1)
+    end
+    io = IO::Memory.new(SPEC_EXAMPLE)
+    expect_raises(Vex::ParseError, /exceeds/) { Vex::Statement.from_json(io, max_bytes: 10) }
+    io.pos.should eq(11)
+    io.closed?.should be_false
+    expect_raises(ArgumentError) { Vex::Document.from_json(io, max_bytes: -1) }
+    io.pos.should eq(11)
+  end
+
+  it "includes the optional file BOM in the byte limit" do
+    expect_raises(ArgumentError) { Vex::Document.from_file("unused", max_bytes: -1) }
+    raw = "\u{FEFF}" + SPEC_EXAMPLE
+    file = File.tempfile("openvex") { |io| io << raw }
+    begin
+      Vex::Document.from_file(file.path, max_bytes: raw.bytesize).statements.size.should eq(1)
+      expect_raises(Vex::ParseError, /exceeds/) do
+        Vex::Document.from_file(file.path, max_bytes: SPEC_EXAMPLE.bytesize)
+      end
+    ensure
+      file.delete
+    end
+  end
+end

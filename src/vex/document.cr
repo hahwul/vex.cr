@@ -418,8 +418,10 @@ module Vex
     # `Vex::ParseError` (with the stdlib exception kept as `cause`) so callers
     # have one error type to rescue, alongside the `Vex::ParseError` already
     # raised for unknown status/justification labels and bad timestamps.
-    def self.from_json(string_or_io) : self
-      super(Vex.utf8!(string_or_io))
+    # Pass max_bytes to bound raw input. A limited IO is left open and
+    # consumed at most one byte beyond the limit.
+    def self.from_json(string_or_io, *, max_bytes : Int32? = nil) : self
+      super(Vex.utf8!(string_or_io, max_bytes))
     rescue ex : JSON::ParseException
       raise ParseError.new(ex.message, cause: ex)
     end
@@ -427,10 +429,11 @@ module Vex
     # Reads a VEX document from disk. Strips a leading UTF-8 BOM if present
     # — Windows-emitted JSON often carries one, and Crystal's JSON parser is
     # strict about leading whitespace/markers.
-    def self.from_file(path : String) : Document
-      raw = File.read(path)
-      raw = raw.lchop("\u{FEFF}")
-      Document.from_json(raw)
+    # A supplied max_bytes includes any BOM bytes.
+    def self.from_file(path : String, *, max_bytes : Int32? = nil) : Document
+      raise ArgumentError.new("max_bytes must be non-negative") if max_bytes && max_bytes < 0
+      raw = File.open(path) { |io| Vex.read_input(io, max_bytes) }
+      Document.from_json(raw.lchop("\u{FEFF}"))
     end
 
     def write(path : String) : Nil
