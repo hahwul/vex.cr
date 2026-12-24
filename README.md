@@ -50,6 +50,13 @@ doc.add_statement(
 puts doc.to_json_pretty
 ```
 
+Use `doc.write("vex.json", strict: true, atomic: true)` to validate the document
+and publish a complete file by rename. Atomic writes require a writable
+destination directory and replace the file with a private temporary file.
+Existing permissions and hard links do not follow the replacement. Use a
+regular file path. Atomic visibility depends on the filesystem and does
+not guarantee durability across power loss.
+
 ### Consuming a document
 
 ```crystal

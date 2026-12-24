@@ -448,9 +448,31 @@ module Vex
     end
 
     # Set strict to validate before serializing or opening the destination.
-    def write(path : String, *, strict : Bool = false) : Nil
+    # With atomic: true a private sibling file is closed before a rename
+    # replaces the destination. This replaces the inode and its permissions.
+    # Symlinks and special files are not supported in atomic mode.
+    def write(path : String, *, strict : Bool = false, atomic : Bool = false) : Nil
       validate! if strict
-      File.write(path, to_json_pretty)
+      unless atomic
+        File.write(path, to_json_pretty)
+        return
+      end
+
+      if (target = File.info?(path, follow_symlinks: false)) && !target.file?
+        raise Error.new("Atomic output requires a regular file destination")
+      end
+      staged = File.tempfile("openvex-", ".tmp", dir: File.dirname(path))
+      begin
+        begin
+          JSON.build(staged, indent: "  ") { |json| to_json(json) }
+        ensure
+          staged.close
+        end
+        File.rename(staged.path, path)
+      rescue ex
+        File.delete?(staged.path)
+        raise ex
+      end
     end
 
     def_equals_and_hash @context, @id, @author, @role, @timestamp, @last_updated,

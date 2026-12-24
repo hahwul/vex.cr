@@ -2306,3 +2306,46 @@ describe "Strict OpenVEX output" do
     end
   end
 end
+
+describe "Atomic OpenVEX output" do
+  it "validates before staging and replaces the old file with a complete document" do
+    dir = File.tempname("openvex-output")
+    Dir.mkdir(dir)
+    path = File.join(dir, "report.json")
+    begin
+      File.write(path, "old")
+      doc = Vex::Document.from_json(SPEC_EXAMPLE)
+      doc.version = 0
+      expect_raises(Vex::ValidationError) { doc.write(path, strict: true, atomic: true) }
+      File.read(path).should eq("old")
+      doc.version = 1
+      expect_raises(Vex::Error, /regular file/) { doc.write(dir, atomic: true) }
+      {% if flag?(:linux) %}
+        # The final rename fails after the temporary file has been closed.
+        expect_raises(File::Error) { doc.write(File.join(dir, "x" * 300), atomic: true) }
+        Dir.children(dir).should eq(["report.json"])
+        File.read(path).should eq("old")
+      {% end %}
+      doc.write(path, strict: true, atomic: true)
+      File.read(path).should eq(doc.to_json_pretty)
+      Dir.children(dir).should eq(["report.json"])
+    ensure
+      File.delete?(path)
+      Dir.delete(dir)
+    end
+  end
+end
+
+describe "Strict standalone statements" do
+  it "checks conditional fields while allowing inherited document data" do
+    raw = %({"vulnerability":{"name":"CVE-2024-1234"},"status":"affected"})
+    stmt = Vex::Statement.from_json(raw)
+    error = expect_raises(Vex::ValidationError, /statement/) do
+      Vex::Statement.from_json(raw, strict: true)
+    end
+    error.errors.should eq(stmt.validate)
+    fixed = raw.sub("affected", "fixed")
+    Vex::Statement.from_json(fixed, strict: true).valid?.should be_true
+    expect_raises(Vex::ParseError) { Vex::Statement.from_json(raw, strict: true, max_bytes: 1) }
+  end
+end

@@ -80,8 +80,11 @@ module Vex
     # malformed payload and an unknown `status` label raise the same type.
     # Pass max_bytes to bound raw input. A limited IO is left open and
     # consumed at most one byte beyond the limit.
-    def self.from_json(string_or_io, *, max_bytes : Int32? = nil) : self
-      super(Vex.utf8!(string_or_io, max_bytes))
+    # With strict: true check statement-level constraints after decoding.
+    # Inherited products and timestamps are checked at the document level.
+    def self.from_json(string_or_io, *, max_bytes : Int32? = nil, strict : Bool = false) : self
+      statement = super(Vex.utf8!(string_or_io, max_bytes))
+      strict ? statement.validate! : statement
     rescue ex : JSON::ParseException
       raise ParseError.new(ex.message, cause: ex)
     end
@@ -150,6 +153,13 @@ module Vex
       end
 
       errors
+    end
+
+    # Return this statement or raise with its validation errors.
+    def validate! : self
+      errors = validate
+      raise ValidationError.new(errors, "statement") unless errors.empty?
+      self
     end
 
     def valid? : Bool
