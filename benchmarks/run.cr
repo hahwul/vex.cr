@@ -36,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"by-product", "by-child", "product-status", "child-status", "child-absent"})
+    return run_batch_case(op, fixture, size)
+  end
+
   if op.in?({"seconds", "nanoseconds", "timestamp", "json-date", "statement"})
     return run_extended_case(op, fixture, size)
   end
@@ -90,6 +94,35 @@ private def run_extended_case(op, fixture, size)
   when "json-date"   then measure { payloads.map { |v| Vex::TimeConverter.from_json(JSON::PullParser.new(v)).offset } }
   when "statement"   then measure { statements.map { |v| Vex::Statement.from_json(v).timestamp.try(&.to_unix) } }
   else                    raise "Unknown operation"
+  end
+end
+
+private def run_batch_case(op, fixture, size)
+  doc = Vex::Document.new("urn:example", timestamp: Time.utc(2025, 1, 1))
+  query = "pkg:generic/app@2?arch=x86&os=linux"
+  child = Vex::Subcomponent.new("pkg:generic/lib")
+  issue = "CVE-2025-1000"
+  size.times do |i|
+    item = case fixture
+           when "unversioned" then Vex::Product.new("pkg:generic/app")
+           when "qualifier"   then Vex::Product.new("pkg:generic/app?arch=x86")
+           when "variants"    then Vex::Product.new("pkg:generic/app@#{i % 5}")
+           when "alias"       then Vex::Product.new(identifiers: {"purl" => "pkg:generic/app?os=linux"})
+           when "different"   then Vex::Product.new("pkg:generic/tool#{i}")
+           else                    raise "Unknown identifier"
+           end
+    item.subcomponents = [child]
+    doc.add_statement(Vex::Statement.new(Vex::Status::Fixed, Vex::Vulnerability.new(issue), [item], version: i + 1))
+  end
+  candidates = ["pkg:generic/base@1", "pkg:generic/lib@1"]
+  absent = ["pkg:generic/other@2"]
+  case op
+  when "by-product"     then measure { doc.find_statements(query, issue).map(&.version) }
+  when "by-child"       then measure { doc.find_statements(query, issue, candidates).map(&.version) }
+  when "product-status" then measure { doc.effective_statement(query, issue).try(&.version) }
+  when "child-status"   then measure { doc.effective_statement(query, issue, candidates).try(&.version) }
+  when "child-absent"   then measure { doc.effective_statement(query, issue, absent).try(&.version) }
+  else                       raise "Unknown operation"
   end
 end
 

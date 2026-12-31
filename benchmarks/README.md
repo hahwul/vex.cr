@@ -25,3 +25,5 @@ Timestamp cases cover UTC, numeric offsets, lowercase markers and legacy zone-fr
 Use `--fixed` to run exactly 100 operations per case in a single batch.
 This mode reports the mean per operation and is intended for whole-process measurements.
 Without that flag the runner uses warmed batches as described above.
+
+Package matching cases scale the number of statements and vary qualifiers, versions and identifiers. Results cover ordered histories or the selected statement version for product and child queries.
