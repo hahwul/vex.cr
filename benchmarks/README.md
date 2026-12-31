@@ -19,3 +19,9 @@ and dependencies, run on an idle machine and repeat noisy cases. Checksums flag
 changes in the measured result and supplement the full spec suite.
 
 Scale counts statements. Queries return either the matching history size or the winning version. Subcomponent lookups exercise late hits and misses across different product identifiers.
+
+Timestamp cases cover UTC, numeric offsets, lowercase markers and legacy zone-free dates. Scale counts dated records, with checks for seconds, subsecond precision, canonical text, offsets and statement decoding.
+
+Use `--fixed` to run exactly 100 operations per case in a single batch.
+This mode reports the mean per operation and is intended for whole-process measurements.
+Without that flag the runner uses warmed batches as described above.

@@ -59,26 +59,23 @@ module Vex
       # as `Time::Format::Error` but lets `Time.local`'s bare `ArgumentError`
       # through, so both are caught and reported as one `ParseError` naming the
       # offending value.
-      if STRICT_SHAPE.matches?(value)
-        # Crystal Time cannot represent :60. Clamp to the preceding second
-        # while preserving the fraction and the original zone offset.
-        leap = value.byte_slice(17, 2) == "60"
-        value = value.sub(17..18, "59") if leap
-        STRICT_PARSERS.each do |fmt|
-          time = fmt.parse(value)
-          break if leap && !utc_month_end?(time)
-          return time
-        rescue Time::Format::Error | ArgumentError
-          next
-        end
-      end
-
-      if LENIENT_SHAPE.matches?(value)
-        LENIENT_PARSERS.each do |fmt|
+      # The shape checks disambiguate the formats. %:z handles both Z and
+      # numeric offsets. Select the parser before parsing the calendar date.
+      fractional = value.bytesize > 19 && value.byte_at(19) == '.'.ord
+      begin
+        if STRICT_SHAPE.matches?(value)
+          # Crystal cannot represent :60. Clamp while retaining the zone.
+          leap = value.byte_at(17) == '6'.ord
+          value = value.sub(17..18, "59") if leap
+          time = STRICT_PARSERS[fractional ? 0 : 1].parse(value)
+          return time unless leap && !utc_month_end?(time)
+        elsif LENIENT_SHAPE.matches?(value)
+          index = value.byte_at(10) == ' '.ord ? 2 : 0
+          fmt = LENIENT_PARSERS[fractional ? index : index + 1]
           return fmt.parse(value, location: Time::Location::UTC)
-        rescue Time::Format::Error | ArgumentError
-          next
         end
+      rescue Time::Format::Error | ArgumentError
+        # Fall through to the common ParseError with the original input.
       end
 
       raise ParseError.new("Could not parse VEX timestamp #{string.inspect}")

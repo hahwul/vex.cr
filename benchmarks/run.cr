@@ -3,6 +3,17 @@ require "digest/crc32"
 
 # Measure the operation only. Keep the result live and verify it outside the loop.
 private def measure(&)
+  # A fixed amount of work lets external tools compare CPU time and peak RSS.
+  if ARGV.includes?("--fixed")
+    before = GC.stats.total_bytes
+    start = Time.instant
+    value = yield
+    99.times { value = yield }
+    elapsed = (Time.instant - start).total_nanoseconds
+    allocated = GC.stats.total_bytes - before
+    return {Digest::CRC32.checksum(value.to_s), elapsed / 100, allocated / 100}
+  end
+
   value = yield
   count = 1
   loop do
@@ -25,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"seconds", "nanoseconds", "timestamp", "json-date", "statement"})
+    return run_extended_case(op, fixture, size)
+  end
+
   doc = Vex::Document.new("urn:test", timestamp: Time.utc(2026, 1, 1))
   product = "pkg:generic/app@1"
   sub = Vex::Subcomponent.new("pkg:generic/lib")
@@ -50,6 +65,31 @@ private def run_case(op, fixture, size)
   when "miss"     then measure { doc.effective_statement(product, id, candidates).try(&.version) }
   when "nested"   then measure { doc.effective_statement(product, id, candidates).try(&.version) }
   else                 raise "Unknown operation"
+  end
+end
+
+private def run_extended_case(op, fixture, size)
+  values = Array.new(size) do |i|
+    day = 1 + (i % 28)
+    date = "2025-01-#{day.to_s.rjust(2, '0')}"
+    case fixture
+    when "utc"       then "#{date}T10:11:12Z"
+    when "offset"    then "#{date}T10:11:12+09:00"
+    when "lowercase" then "#{date}t10:11:12.345z"
+    when "local"     then "#{date}T10:11:12"
+    when "space"     then "#{date} 10:11:12.123"
+    else                  raise "Unknown timestamp"
+    end
+  end
+  payloads = values.map(&.to_json)
+  statements = values.map { |value| %({"status":"fixed","timestamp":"#{value}"}) }
+  case op
+  when "seconds"     then measure { values.map { |v| Vex::TimeConverter.parse(v).to_unix } }
+  when "nanoseconds" then measure { values.map { |v| Vex::TimeConverter.parse(v).nanosecond } }
+  when "timestamp"   then measure { values.map { |v| Vex::TimeConverter.format(Vex::TimeConverter.parse(v)) } }
+  when "json-date"   then measure { payloads.map { |v| Vex::TimeConverter.from_json(JSON::PullParser.new(v)).offset } }
+  when "statement"   then measure { statements.map { |v| Vex::Statement.from_json(v).timestamp.try(&.to_unix) } }
+  else                    raise "Unknown operation"
   end
 end
 
