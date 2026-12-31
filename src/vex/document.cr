@@ -205,7 +205,11 @@ module Vex
       return false unless s.vulnerability.try &.matches?(vulnerability)
       products = s.products || return false
       products.any? do |p|
-        subcomponents.empty? ? p.matches?(product, "") : subcomponents.any? { |sc| p.matches?(product, sc) }
+        # Check the product once, even for a long list of candidate children.
+        next false unless p.matches?(product)
+        children = p.subcomponents
+        next true if subcomponents.empty? || !children || children.empty?
+        subcomponents.any? { |sc| sc.empty? || children.any?(&.matches?(sc)) }
       end
     end
 
@@ -220,9 +224,17 @@ module Vex
     def effective_statement(product : String, vulnerability : String, subcomponents : Array(String) = [] of String) : Statement?
       # Filter lazily in reverse order so ties keep the last source entry
       # without allocating the entire matching history.
-      statements.reverse_each
-        .select { |s| matches_statement?(s, product, vulnerability, subcomponents) }
-        .max_by? { |s| ranking_timestamp(s) }
+      best = nil
+      latest = nil
+      statements.reverse_each do |statement|
+        next unless matches_statement?(statement, product, vulnerability, subcomponents)
+        timestamp = ranking_timestamp(statement)
+        if !latest || timestamp > latest
+          best = statement
+          latest = timestamp
+        end
+      end
+      best
     end
 
     # Pre-order traversal of a component's subcomponent tree. Used by
