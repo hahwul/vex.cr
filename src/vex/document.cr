@@ -198,18 +198,24 @@ module Vex
     # *subcomponents* given, a product that lists subcomponents must also
     # list one of them; a product without subcomponents matches regardless.
     def find_statements(product : String, vulnerability : String, subcomponents : Array(String) = [] of String) : Array(Statement)
-      statements.select { |s| matches_statement?(s, product, vulnerability, subcomponents) }
+      lookup = package_lookup(product, subcomponents)
+      statements.select { |s| matches_statement?(s, product, vulnerability, subcomponents, lookup) }
     end
 
-    private def matches_statement?(s : Statement, product : String, vulnerability : String, subcomponents : Array(String)) : Bool
+    private def package_lookup(product : String, subcomponents : Array(String)) : PackageLookup?
+      return if statements.size < 2 && subcomponents.size < 2
+      PackageLookup.new if product.starts_with?("pkg:") || subcomponents.any?(&.starts_with?("pkg:"))
+    end
+
+    private def matches_statement?(s : Statement, product : String, vulnerability : String, subcomponents : Array(String), lookup : PackageLookup?) : Bool
       return false unless s.vulnerability.try &.matches?(vulnerability)
       products = s.products || return false
       products.any? do |p|
         # Check the product once, even for a long list of candidate children.
-        next false unless p.matches?(product)
+        next false unless p.matches?(product, lookup: lookup)
         children = p.subcomponents
         next true if subcomponents.empty? || !children || children.empty?
-        subcomponents.any? { |sc| sc.empty? || children.any?(&.matches?(sc)) }
+        subcomponents.any? { |sc| sc.empty? || children.any?(&.matches?(sc, lookup: lookup)) }
       end
     end
 
@@ -226,8 +232,9 @@ module Vex
       # without allocating the entire matching history.
       best = nil
       latest = nil
+      lookup = package_lookup(product, subcomponents)
       statements.reverse_each do |statement|
-        next unless matches_statement?(statement, product, vulnerability, subcomponents)
+        next unless matches_statement?(statement, product, vulnerability, subcomponents, lookup)
         timestamp = ranking_timestamp(statement)
         if !latest || timestamp > latest
           best = statement

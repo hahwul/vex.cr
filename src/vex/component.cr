@@ -2,6 +2,25 @@ require "json"
 require "purl"
 
 module Vex
+  # :nodoc:
+  # Bound retained package data to one document query. Components and
+  # their identifiers may change between calls.
+  private class PackageLookup
+    @parsed = {} of String => Purl::PackageURL?
+
+    def parse(value : String) : Purl::PackageURL?
+      @parsed.fetch(value) do
+        parsed = begin
+          Purl::PackageURL.parse(value)
+        rescue Purl::Error
+          nil
+        end
+        @parsed[value] = parsed if @parsed.size < 128
+        parsed
+      end
+    end
+  end
+
   # go-vex `PurlMatches`: true when *general* matches the more specific
   # *specific* purl. Type, namespace and name must be equal (after purl.cr's
   # per-type normalization); a *general* without a version matches any
@@ -10,9 +29,14 @@ module Vex
   # nothing. purl.cr enforces ECMA-427 per-type rules, so a spec-invalid purl
   # such as `pkg:golang/stdlib` (golang requires a namespace) only matches
   # by exact string, where go-vex's lenient parser would match it.
-  def self.purl_matches?(general : String, specific : String) : Bool
-    p1 = Purl::PackageURL.parse(general)
-    p2 = Purl::PackageURL.parse(specific)
+  def self.purl_matches?(general : String, specific : String, *, lookup : PackageLookup? = nil) : Bool
+    if lookup
+      p2 = lookup.parse(specific) || return false
+      p1 = lookup.parse(general) || return false
+    else
+      p1 = Purl::PackageURL.parse(general)
+      p2 = Purl::PackageURL.parse(specific)
+    end
     return false unless p1.type == p2.type && p1.namespace == p2.namespace && p1.name == p2.name
     if v1 = p1.version.presence
       return false unless v1 == p2.version
@@ -62,15 +86,15 @@ module Vex
     # without a version matches any version, and its qualifiers must all be
     # present in the query (see `Vex.purl_matches?`). Subcomponents are not
     # consulted; use `Product#matches?(identifier, subcomponent)`.
-    def matches?(identifier : String) : Bool
+    def matches?(identifier : String, *, lookup : PackageLookup? = nil) : Bool
       purl_query = identifier.starts_with?("pkg:")
       if (i = @id) && !i.empty?
         return true if i == identifier
-        return true if purl_query && i.starts_with?("pkg:") && Vex.purl_matches?(i, identifier)
+        return true if purl_query && i.starts_with?("pkg:") && Vex.purl_matches?(i, identifier, lookup: lookup)
       end
       @identifiers.try &.each do |type, v|
         return true if v == identifier
-        return true if purl_query && type == "purl" && Vex.purl_matches?(v, identifier)
+        return true if purl_query && type == "purl" && Vex.purl_matches?(v, identifier, lookup: lookup)
       end
       @hashes.try &.each_value { |v| return true if v == identifier }
       false
